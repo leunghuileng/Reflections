@@ -1,0 +1,24 @@
+{
+  "name": "Daily Reflections",
+  "short_name": "Reflections",
+  "description": "Record and review daily Date, Readings, Reflections, and Remarks.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f5f2",
+  "theme_color": "#2b5946",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%232b5946'/%3E%3Cpath d='M52 54h88v16H52zm0 36h88v16H52zm0 36h56v16H52z' fill='%23ffffff'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%232b5946'/%3E%3Cpath d='M132 144h248v42H132zm0 96h248v42H132zm0 96h156v42H132z' fill='%23ffffff'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
