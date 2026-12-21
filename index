@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily Reflections</title>
+
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <meta name="theme-color" content="#2b5946" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Reflections" />
+
+  <style>
+    :root {
+      --bg: #f6f5f2;
+      --surface: #ffffff;
+      --text: #1e1e1c;
+      --muted: #666560;
+      --border: #e2e0d8;
+      --accent: #2b5946;
+      --accent-hover: #214637;
+      --danger: #a83232;
+      --tag-bg: #eef3f0;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .header-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    h1 { margin: 0; font-size: 1.25rem; font-weight: 650; }
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .sync-status { font-size: 0.82rem; color: var(--muted); }
+
+    .container {
+      max-width: 1080px;
+      margin: 24px auto;
+      padding: 0 24px 48px;
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) { .container { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .card h2 { margin: 0 0 16px; font-size: 1rem; font-weight: 650; }
+    .field { margin-bottom: 14px; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; }
+
+    input[type="date"],
+    input[type="search"],
+    input[type="url"],
+    input[type="password"],
+    textarea {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font: inherit;
+      color: var(--text);
+      background: #fcfcfb;
+    }
+
+    textarea { min-height: 88px; resize: vertical; }
+
+    button {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 9px 14px;
+      font: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover { background: #f2f1ec; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.primary:hover { background: var(--accent-hover); }
+    button.danger { color: var(--danger); border-color: #e6c6c6; background: #fdf7f7; }
+
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 600px) { .toolbar { grid-template-columns: 1fr; } }
+
+    .stats { font-size: 0.84rem; color: var(--muted); margin-bottom: 14px; }
+    .entries { display: flex; flex-direction: column; gap: 14px; }
+
+    .entry {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      background: #fcfcfb;
+    }
+
+    .entry-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .entry-date {
+      font-weight: 700;
+      font-size: 0.98rem;
+      background: var(--tag-bg);
+      color: var(--accent);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .entry-section { margin-top: 10px; }
+    .entry-label {
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+    .entry-text { white-space: pre-wrap; font-size: 0.94rem; }
+
+    dialog {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      max-width: 460px;
+      width: calc(100% - 32px);
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--text);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: all 0.2s ease;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <h1>Daily Reflections</h1>
+      <div class="header-actions">
+        <span class="sync-status" id="syncStatus">Local only</span>
+        <button type="button" id="syncBtn" class="primary">Sync Sheet</button>
+        <button type="button" id="settingsBtn">Sheet Setup</button>
+        <button type="button" id="exportBtn">Export JSON</button>
+        <label class="btn-row" style="margin:0;">
+          <button type="button" id="importTrigger">Import JSON</button>
+          <input type="file" id="importFile" accept="application/json" hidden />
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h2 id="formTitle">New Entry</h2>
+      <form id="entryForm">
+        <div class="field">
+          <label for="dateInput">1. Date</label>
+          <input type="date" id="dateInput" required />
+        </div>
+        <div class="field">
+          <label for="readingsInput">2. Readings</label>
+          <textarea id="readingsInput" placeholder="Books, articles, passages, or verses read..."></textarea>
+        </div>
+        <div class="field">
+          <label for="reflectionsInput">3. Reflections</label>
+          <textarea id="reflectionsInput" placeholder="Key takeaways, tensions, questions, or insights..."></textarea>
+        </div>
+        <div class="field">
+          <label for="remarksInput">4. Remarks</label>
+          <textarea id="remarksInput" placeholder="Short notes, mood, follow-ups, or context..."></textarea>
+        </div>
+        <div class="btn-row">
+          <button type="submit" class="primary" id="saveBtn">Save Entry</button>
+          <button type="button" id="cancelEditBtn" style="display:none;">Cancel Edit</button>
+          <button type="button" id="clearFormBtn">Clear</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Past Entries</h2>
+      <div class="toolbar">
+        <input type="search" id="searchInput" placeholder="Search readings, reflections, remarks, or dates..." />
+        <input type="date" id="filterMonth" title="Filter by date" />
+        <button type="button" id="resetFilterBtn">Reset</button>
+      </div>
+      <div class="stats" id="statsText"></div>
+      <div class="entries" id="entriesList"></div>
+    </section>
+  </main>
+
+  <dialog id="settingsDialog">
+    <form method="dialog" id="settingsForm">
+      <h2 style="margin-top:0;">Google Sheet Sync Setup</h2>
+      <div class="field">
+        <label for="sheetUrlInput">Apps Script Web App URL</label>
+        <input type="url" id="sheetUrlInput" placeholder="https://script.google.com/macros/s/.../exec" />
+      </div>
+      <div class="field">
+        <label for="sheetTokenInput">Shared Token</label>
+        <input type="password" id="sheetTokenInput" placeholder="Matches SHARED_TOKEN in Code.gs" />
+      </div>
+      <div class="btn-row">
+        <button type="submit" class="primary">Save &amp; Pull</button>
+        <button type="button" id="closeSettingsBtn">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = "daily_reflections_entries_v1";
+    const SYNC_CONFIG_KEY = "daily_reflections_sheet_sync_v1";
+    const PENDING_DELETES_KEY = "daily_reflections_pending_deletes_v1";
+
+    const form = document.getElementById("entryForm");
+    const formTitle = document.getElementById("formTitle");
+    const dateInput = document.getElementById("dateInput");
+    const readingsInput = document.getElementById("readingsInput");
+    const reflectionsInput = document.getElementById("reflectionsInput");
+    const remarksInput = document.getElementById("remarksInput");
+    const cancelEditBtn = document.getElementById("cancelEditBtn");
+    const clearFormBtn = document.getElementById("clearFormBtn");
+    const searchInput = document.getElementById("searchInput");
+    const filterDate = document.getElementById("filterMonth");
+    const resetFilterBtn = document.getElementById("resetFilterBtn");
+    const entriesList = document.getElementById("entriesList");
+    const statsText = document.getElementById("statsText");
+    const syncStatus = document.getElementById("syncStatus");
+    const syncBtn = document.getElementById("syncBtn");
+    const settingsBtn = document.getElementById("settingsBtn");
+    const settingsDialog = document.getElementById("settingsDialog");
+    const settingsForm = document.getElementById("settingsForm");
+    const sheetUrlInput = document.getElementById("sheetUrlInput");
+    const sheetTokenInput = document.getElementById("sheetTokenInput");
+    const closeSettingsBtn = document.getElementById("closeSettingsBtn");
+    const exportBtn = document.getElementById("exportBtn");
+    const importTrigger = document.getElementById("importTrigger");
+    const importFile = document.getElementById("importFile");
+    const toast = document.getElementById("toast");
+
+    let editingId = null;
+
+    function todayISO() {
+      const now = new Date();
+      return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    }
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toast.classList.remove("show"), 2200);
+    }
+
+    function loadEntries() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveEntries(entries) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    }
+
+    function loadPendingDeletes() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(PENDING_DELETES_KEY) || "[]");
+        return Array.isArray(parsed) ? [...new Set(parsed.map(String))] : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function savePendingDeletes(ids) {
+      const unique = [...new Set(ids.map(String))];
+      localStorage.setItem(PENDING_DELETES_KEY, JSON.stringify(unique));
+      updateSyncStatus();
+    }
+
+    function enqueuePendingDelete(id) {
+      const queue = loadPendingDeletes();
+      if (!queue.includes(String(id))) {
+        queue.push(String(id));
+        savePendingDeletes(queue);
+      }
+    }
+
+    function removePendingDelete(id) {
+      const queue = loadPendingDeletes().filter((item) => item !== String(id));
+      savePendingDeletes(queue);
+    }
+
+    function loadSyncConfig() {
+      try {
+        return JSON.parse(localStorage.getItem(SYNC_CONFIG_KEY) || "{}");
+      } catch {
+        return {};
+      }
+    }
+
+    function saveSyncConfig(cfg) {
+      localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(cfg));
+      updateSyncStatus();
+    }
+
+    function updateSyncStatus(label) {
+      if (label) {
+        syncStatus.textContent = label;
+        return;
+      }
+      const cfg = loadSyncConfig();
+      const pendingCount = loadPendingDeletes().length;
+      if (!(cfg.url && cfg.token)) {
+        syncStatus.textContent = pendingCount ? `Local only (${pendingCount} del queued)` : "Local only";
+        return;
+      }
+      syncStatus.textContent = pendingCount
+        ? `Sheet linked (${pendingCount} del queued)`
+        : "Sheet linked";
+    }
+
+    function mergeEntries(localList, remoteList, pendingDeleteIds = []) {
+      const deletedSet = new Set(pendingDeleteIds.map(String));
+      const map = new Map();
+      for (const item of [...localList, ...remoteList]) {
+        if (!item || !item.id || !item.date) continue;
+        if (deletedSet.has(String(item.id))) continue;
+        const prev = map.get(item.id);
+        if (!prev || (item.updatedAt || "") >= (prev.updatedAt || "")) {
+          map.set(item.id, item);
+        }
+      }
+      return [...map.values()];
+    }
+
+    async function pullFromSheet() {
+      const cfg = loadSyncConfig();
+      if (!cfg.url || !cfg.token) return;
+      const endpoint = `${cfg.url}?token=${encodeURIComponent(cfg.token)}`;
+      const res = await fetch(endpoint);
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || "Pull failed");
+      const merged = mergeEntries(loadEntries(), data.entries || [], loadPendingDeletes());
+      saveEntries(merged);
+      renderEntries();
+      return data.entries || [];
+    }
+
+    async function pushEntriesToSheet(entries) {
+      const cfg = loadSyncConfig();
+      if (!cfg.url || !cfg.token) return;
+      const pendingSet = new Set(loadPendingDeletes());
+      const safeEntries = entries.filter((e) => e && !pendingSet.has(String(e.id)));
+      if (!safeEntries.length) return;
+
+      const res = await fetch(cfg.url, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          token: cfg.token,
+          action: "upsert",
+          entries: safeEntries
+        })
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || "Push failed");
+      const merged = mergeEntries(loadEntries(), data.entries || [], loadPendingDeletes());
+      saveEntries(merged);
+      renderEntries();
+    }
+
+    async function deleteEntryFromSheet(id) {
+      const cfg = loadSyncConfig();
+      if (!cfg.url || !cfg.token) return false;
+      const res = await fetch(cfg.url, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          token: cfg.token,
+          action: "delete",
+          id: String(id)
+        })
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || "Delete failed");
+      return true;
+    }
+
+    async function flushPendingDeletes() {
+      const cfg = loadSyncConfig();
+      if (!cfg.url || !cfg.token) return { attempted: 0, remaining: loadPendingDeletes().length };
+
+      const queue = loadPendingDeletes();
+      const remaining = [];
+      let flushed = 0;
+
+      for (const id of queue) {
+        try {
+          await deleteEntryFromSheet(id);
+          flushed += 1;
+        } catch {
+          remaining.push(id);
+        }
+      }
+
+      savePendingDeletes(remaining);
+      return { attempted: queue.length, flushed, remaining: remaining.length };
+    }
+
+    async function syncBidirectional() {
+      const cfg = loadSyncConfig();
+      if (!cfg.url || !cfg.token) {
+        settingsDialog.showModal();
+        return;
+      }
+      updateSyncStatus("Syncing...");
+      try {
+        const delResult = await flushPendingDeletes();
+        await pullFromSheet();
+        await pushEntriesToSheet(loadEntries());
+
+        if (delResult.remaining > 0) {
+          updateSyncStatus(`${delResult.remaining} del queued`);
+          showToast(`Synced; ${delResult.remaining} delete(s) still queued`);
+        } else if (delResult.flushed > 0) {
+          updateSyncStatus("Synced");
+          showToast(`Synced & flushed ${delResult.flushed} queued delete(s)`);
+        } else {
+          updateSyncStatus("Synced");
+          showToast("Synced with Google Sheet");
+        }
+      } catch (err) {
+        updateSyncStatus("Sync error");
+        showToast(err.message || "Sync failed");
+      }
+    }
+
+    function resetForm() {
+      editingId = null;
+      formTitle.textContent = "New Entry";
+      dateInput.value = todayISO();
+      readingsInput.value = "";
+      reflectionsInput.value = "";
+      remarksInput.value = "";
+      cancelEditBtn.style.display = "none";
+    }
+
+    function formatDisplayDate(iso) {
+      const [y, m, d] = iso.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      return dt.toLocaleDateString(undefined, {
+        weekday: "short", year: "numeric", month: "short", day: "numeric", timeZone: "UTC"
+      });
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function renderEntries() {
+      const q = searchInput.value.trim().toLowerCase();
+      const exactDate = filterDate.value;
+      const entries = loadEntries()
+        .sort((a, b) => b.date.localeCompare(a.date) || (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+
+      const filtered = entries.filter((e) => {
+        if (exactDate && e.date !== exactDate) return false;
+        if (!q) return true;
+        return [e.date, e.readings, e.reflections, e.remarks]
+          .some((v) => (v || "").toLowerCase().includes(q));
+      });
+
+      statsText.textContent = filtered.length === entries.length
+        ? `${entries.length} total entr${entries.length === 1 ? "y" : "ies"}`
+        : `Showing ${filtered.length} of ${entries.length} entries`;
+
+      if (filtered.length === 0) {
+        entriesList.innerHTML = `<div class="entry">No matching reflections yet.</div>`;
+        return;
+      }
+
+      entriesList.innerHTML = filtered.map((e) => `
+        <article class="entry" data-id="${escapeHTML(e.id)}">
+          <div class="entry-top">
+            <span class="entry-date">${escapeHTML(formatDisplayDate(e.date))}</span>
+            <div class="btn-row">
+              <button type="button" data-action="edit" data-id="${escapeHTML(e.id)}">Edit</button>
+              <button type="button" class="danger" data-action="delete" data-id="${escapeHTML(e.id)}">Delete</button>
+            </div>
+          </div>
+          ${e.readings ? `<div class="entry-section"><div class="entry-label">Readings</div><div class="entry-text">${escapeHTML(e.readings)}</div></div>` : ""}
+          ${e.reflections ? `<div class="entry-section"><div class="entry-label">Reflections</div><div class="entry-text">${escapeHTML(e.reflections)}</div></div>` : ""}
+          ${e.remarks ? `<div class="entry-section"><div class="entry-label">Remarks</div><div class="entry-text">${escapeHTML(e.remarks)}</div></div>` : ""}
+        </article>
+      `).join("");
+    }
+
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const date = dateInput.value;
+      if (!date) return;
+
+      const entries = loadEntries();
+      const now = new Date().toISOString();
+      const payload = {
+        date,
+        readings: readingsInput.value.trim(),
+        reflections: reflectionsInput.value.trim(),
+        remarks: remarksInput.value.trim(),
+        updatedAt: now
+      };
+
+      let savedEntry;
+      if (editingId) {
+        const idx = entries.findIndex((e) => e.id === editingId);
+        if (idx !== -1) {
+          savedEntry = { ...entries[idx], ...payload };
+          entries[idx] = savedEntry;
+        }
+      } else {
+        savedEntry = {
+          id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+          createdAt: now,
+          ...payload
+        };
+        entries.push(savedEntry);
+      }
+
+      if (savedEntry) {
+        removePendingDelete(savedEntry.id);
+      }
+
+      saveEntries(entries);
+      resetForm();
+      renderEntries();
+      showToast("Saved locally");
+
+      if (savedEntry) {
+        try {
+          updateSyncStatus("Syncing...");
+          await flushPendingDeletes();
+          await pushEntriesToSheet([savedEntry]);
+          updateSyncStatus();
+        } catch {
+          updateSyncStatus("Offline / queued");
+        }
+      }
+    });
+
+    entriesList.addEventListener("click", async (ev) => {
+      const btn = ev.target.closest("button[data-action]");
+      if (!btn) return;
+      const id = String(btn.dataset.id);
+      const action = btn.dataset.action;
+      const entries = loadEntries();
+
+      if (action === "edit") {
+        const entry = entries.find((e) => String(e.id) === id);
+        if (!entry) return;
+        editingId = entry.id;
+        formTitle.textContent = "Edit Entry";
+        dateInput.value = entry.date;
+        readingsInput.value = entry.readings || "";
+        reflectionsInput.value = entry.reflections || "";
+        remarksInput.value = entry.remarks || "";
+        cancelEditBtn.style.display = "inline-block";
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } else if (action === "delete") {
+        if (!confirm("Delete this reflection entry?")) return;
+        saveEntries(entries.filter((e) => String(e.id) !== id));
+        if (String(editingId) === id) resetForm();
+        renderEntries();
+
+        const cfg = loadSyncConfig();
+        if (!(cfg.url && cfg.token)) {
+          enqueuePendingDelete(id);
+          showToast("Deleted locally; queued for Sheet");
+          return;
+        }
+
+        try {
+          await deleteEntryFromSheet(id);
+          removePendingDelete(id);
+          updateSyncStatus();
+          showToast("Deleted from Sheet");
+        } catch {
+          enqueuePendingDelete(id);
+          showToast("Offline: delete queued for next sync");
+        }
+      }
+    });
+
+    settingsBtn.addEventListener("click", () => {
+      const cfg = loadSyncConfig();
+      sheetUrlInput.value = cfg.url || "";
+      sheetTokenInput.value = cfg.token || "";
+      settingsDialog.showModal();
+    });
+
+    closeSettingsBtn.addEventListener("click", () => settingsDialog.close());
+
+    settingsForm.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      saveSyncConfig({
+        url: sheetUrlInput.value.trim(),
+        token: sheetTokenInput.value.trim()
+      });
+      settingsDialog.close();
+      await syncBidirectional();
+    });
+
+    syncBtn.addEventListener("click", syncBidirectional);
+    cancelEditBtn.addEventListener("click", resetForm);
+    clearFormBtn.addEventListener("click", resetForm);
+    searchInput.addEventListener("input", renderEntries);
+    filterDate.addEventListener("change", renderEntries);
+    resetFilterBtn.addEventListener("click", () => {
+      searchInput.value = "";
+      filterDate.value = "";
+      renderEntries();
+    });
+
+    exportBtn.addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(loadEntries(), null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `daily-reflections-${todayISO()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    importTrigger.addEventListener("click", () => importFile.click());
+    importFile.addEventListener("change", async (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        if (!Array.isArray(data)) throw new Error("Invalid format");
+        const pending = loadPendingDeletes();
+        const merged = mergeEntries(loadEntries(), data, pending);
+        saveEntries(merged);
+        renderEntries();
+        showToast("Imported JSON");
+        await pushEntriesToSheet(merged);
+      } catch {
+        alert("Could not import that JSON file.");
+      } finally {
+        importFile.value = "";
+      }
+    });
+
+    window.addEventListener("online", () => {
+      const cfg = loadSyncConfig();
+      if (cfg.url && cfg.token && loadPendingDeletes().length > 0) {
+        syncBidirectional();
+      }
+    });
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+
+    updateSyncStatus();
+    resetForm();
+    renderEntries();
+    if (loadSyncConfig().url && loadSyncConfig().token) {
+      syncBidirectional();
+    }
+  </script>
+</body>
+</html>
+{
+  "name": "Daily Reflections",
+  "short_name": "Reflections",
+  "description": "Record and review daily Date, Readings, Reflections, and Remarks.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f5f2",
+  "theme_color": "#2b5946",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%232b5946'/%3E%3Cpath d='M52 54h88v16H52zm0 36h88v16H52zm0 36h56v16H52z' fill='%23ffffff'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%232b5946'/%3E%3Cpath d='M132 144h248v42H132zm0 96h248v42H132zm0 96h156v42H132z' fill='%23ffffff'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
+const CACHE_NAME = "daily-reflections-v1";
+const ASSETS = [
+  "./",
+  "./index.html",
+  "./manifest.webmanifest"
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys
+          .filter((key) => key !== CACHE_NAME)
+          .map((key) => caches.delete(key))
+      )
+    )
+  );
+  self.clients.claim();
+});
+
+self.addEventListener("fetch", (event) => {
+  if (event.request.method !== "GET") return;
+
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+
+  event.respondWith(
+    caches.match(event.request).then((cached) => {
+      const networkFetch = fetch(event.request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return response;
+        })
+        .catch(() => cached);
+
+      return cached || networkFetch;
+    })
+  );
+});
