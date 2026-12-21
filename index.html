@@ -402,8 +402,19 @@
       syncStatus.textContent = pendingCount ? `Sheet linked (${pendingCount} del queued)` : "Sheet linked";
     }
 
-    function mergeEntries(localList, remoteList, pendingDeleteIds = []) {
-      const deletedSet = new Set(pendingDeleteIds.map(String));
+    function applyRemoteDeletions(localEntries, remoteDeletedIds = []) {
+      const deletedSet = new Set([
+        ...loadPendingDeletes().map(String),
+        ...(remoteDeletedIds || []).map(String)
+      ]);
+      return localEntries.filter((e) => e && !deletedSet.has(String(e.id)));
+    }
+
+    function mergeEntries(localList, remoteList, pendingDeleteIds = [], remoteDeletedIds = []) {
+      const deletedSet = new Set([
+        ...(pendingDeleteIds || []).map(String),
+        ...(remoteDeletedIds || []).map(String)
+      ]);
       const map = new Map();
       for (const item of [...localList, ...remoteList]) {
         if (!item || !item.id) continue;
@@ -425,7 +436,10 @@
       const res = await fetch(endpoint);
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || "Pull failed");
-      const merged = mergeEntries(loadEntries(), data.entries || [], loadPendingDeletes());
+
+      const remoteDeletedIds = Array.isArray(data.deletedIds) ? data.deletedIds : [];
+      const prunedLocal = applyRemoteDeletions(loadEntries(), remoteDeletedIds);
+      const merged = mergeEntries(prunedLocal, data.entries || [], loadPendingDeletes(), remoteDeletedIds);
       saveEntries(merged);
       renderEntries();
       return data.entries || [];
@@ -451,7 +465,10 @@
       });
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || "Push failed");
-      const merged = mergeEntries(loadEntries(), data.entries || [], loadPendingDeletes());
+
+      const remoteDeletedIds = Array.isArray(data.deletedIds) ? data.deletedIds : [];
+      const prunedLocal = applyRemoteDeletions(loadEntries(), remoteDeletedIds);
+      const merged = mergeEntries(prunedLocal, data.entries || [], loadPendingDeletes(), remoteDeletedIds);
       saveEntries(merged);
       renderEntries();
     }
