@@ -32,6 +32,7 @@
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
+      overflow-x: hidden;
     }
 
     header {
@@ -60,24 +61,26 @@
     .container {
       max-width: 1080px;
       margin: 24px auto;
-      padding: 0 24px 48px;
+      padding: 0 20px 48px;
       display: grid;
-      grid-template-columns: 360px 1fr;
+      grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
       gap: 24px;
       align-items: start;
     }
 
-    @media (max-width: 860px) { .container { grid-template-columns: 1fr; } }
+    @media (max-width: 860px) { .container { grid-template-columns: minmax(0, 1fr); } }
 
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 20px;
+      min-width: 0;
+      overflow: hidden;
     }
 
     .card h2 { margin: 0 0 16px; font-size: 1rem; font-weight: 650; }
-    .field { margin-bottom: 14px; }
+    .field { margin-bottom: 14px; min-width: 0; }
     label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; }
 
     input[type="date"],
@@ -85,13 +88,17 @@
     input[type="url"],
     input[type="password"],
     textarea {
+      display: block;
       width: 100%;
+      max-width: 100%;
+      min-width: 0;
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 10px 12px;
       font: inherit;
       color: var(--text);
       background: #fcfcfb;
+      -webkit-appearance: none;
     }
 
     textarea { min-height: 88px; resize: vertical; }
@@ -117,12 +124,14 @@
 
     .toolbar {
       display: grid;
-      grid-template-columns: 1fr auto auto;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 165px) auto;
       gap: 10px;
       margin-bottom: 16px;
     }
 
-    @media (max-width: 600px) { .toolbar { grid-template-columns: 1fr; } }
+    .toolbar > * { min-width: 0; }
+
+    @media (max-width: 600px) { .toolbar { grid-template-columns: minmax(0, 1fr); } }
 
     .stats { font-size: 0.84rem; color: var(--muted); margin-bottom: 14px; }
     .entries { display: flex; flex-direction: column; gap: 14px; }
@@ -132,6 +141,7 @@
       border-radius: 10px;
       padding: 16px;
       background: #fcfcfb;
+      min-width: 0;
     }
 
     .entry-top {
@@ -139,6 +149,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 12px;
+      flex-wrap: wrap;
       margin-bottom: 10px;
       padding-bottom: 8px;
       border-bottom: 1px solid var(--border);
@@ -162,7 +173,7 @@
       font-weight: 700;
       margin-bottom: 3px;
     }
-    .entry-text { white-space: pre-wrap; font-size: 0.94rem; }
+    .entry-text { white-space: pre-wrap; font-size: 0.94rem; overflow-wrap: anywhere; }
 
     dialog {
       border: 1px solid var(--border);
@@ -199,11 +210,6 @@
         <span class="sync-status" id="syncStatus">Local only</span>
         <button type="button" id="syncBtn" class="primary">Sync Sheet</button>
         <button type="button" id="settingsBtn">Sheet Setup</button>
-        <button type="button" id="exportBtn">Export JSON</button>
-        <label class="btn-row" style="margin:0;">
-          <button type="button" id="importTrigger">Import JSON</button>
-          <input type="file" id="importFile" accept="application/json" hidden />
-        </label>
       </div>
     </div>
   </header>
@@ -231,13 +237,12 @@
         <div class="btn-row">
           <button type="submit" class="primary" id="saveBtn">Save Entry</button>
           <button type="button" id="cancelEditBtn" style="display:none;">Cancel Edit</button>
-          <button type="button" id="clearFormBtn">Clear</button>
         </div>
       </form>
     </section>
 
     <section class="card">
-      <h2>Past Entries</h2>
+      <h2>Latest Past Entries</h2>
       <div class="toolbar">
         <input type="search" id="searchInput" placeholder="Search readings, reflections, remarks, or dates..." />
         <input type="date" id="filterMonth" title="Filter by date" />
@@ -272,6 +277,7 @@
     const STORAGE_KEY = "daily_reflections_entries_v1";
     const SYNC_CONFIG_KEY = "daily_reflections_sheet_sync_v1";
     const PENDING_DELETES_KEY = "daily_reflections_pending_deletes_v1";
+    const MAX_DISPLAY_ENTRIES = 5;
 
     const form = document.getElementById("entryForm");
     const formTitle = document.getElementById("formTitle");
@@ -280,7 +286,6 @@
     const reflectionsInput = document.getElementById("reflectionsInput");
     const remarksInput = document.getElementById("remarksInput");
     const cancelEditBtn = document.getElementById("cancelEditBtn");
-    const clearFormBtn = document.getElementById("clearFormBtn");
     const searchInput = document.getElementById("searchInput");
     const filterDate = document.getElementById("filterMonth");
     const resetFilterBtn = document.getElementById("resetFilterBtn");
@@ -294,9 +299,6 @@
     const sheetUrlInput = document.getElementById("sheetUrlInput");
     const sheetTokenInput = document.getElementById("sheetTokenInput");
     const closeSettingsBtn = document.getElementById("closeSettingsBtn");
-    const exportBtn = document.getElementById("exportBtn");
-    const importTrigger = document.getElementById("importTrigger");
-    const importFile = document.getElementById("importFile");
     const toast = document.getElementById("toast");
 
     let editingId = null;
@@ -304,6 +306,26 @@
     function todayISO() {
       const now = new Date();
       return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    }
+
+    function normalizeDateISO(value) {
+      if (!value) return "";
+      const str = String(value).trim();
+      const isoMatch = str.match(/^(\d{4}-\d{2}-\d{2})/);
+      if (isoMatch) return isoMatch[1];
+
+      const dmyMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (dmyMatch) {
+        const day = dmyMatch[1].padStart(2, "0");
+        const month = dmyMatch[2].padStart(2, "0");
+        return `${dmyMatch[3]}-${month}-${day}`;
+      }
+
+      const parsed = new Date(str);
+      if (!Number.isNaN(parsed.getTime())) {
+        return parsed.toISOString().slice(0, 10);
+      }
+      return str;
     }
 
     function showToast(msg) {
@@ -316,7 +338,8 @@
     function loadEntries() {
       try {
         const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-        return Array.isArray(parsed) ? parsed : [];
+        if (!Array.isArray(parsed)) return [];
+        return parsed.map((e) => ({ ...e, date: normalizeDateISO(e.date) }));
       } catch {
         return [];
       }
@@ -378,20 +401,20 @@
         syncStatus.textContent = pendingCount ? `Local only (${pendingCount} del queued)` : "Local only";
         return;
       }
-      syncStatus.textContent = pendingCount
-        ? `Sheet linked (${pendingCount} del queued)`
-        : "Sheet linked";
+      syncStatus.textContent = pendingCount ? `Sheet linked (${pendingCount} del queued)` : "Sheet linked";
     }
 
     function mergeEntries(localList, remoteList, pendingDeleteIds = []) {
       const deletedSet = new Set(pendingDeleteIds.map(String));
       const map = new Map();
       for (const item of [...localList, ...remoteList]) {
-        if (!item || !item.id || !item.date) continue;
-        if (deletedSet.has(String(item.id))) continue;
-        const prev = map.get(item.id);
-        if (!prev || (item.updatedAt || "") >= (prev.updatedAt || "")) {
-          map.set(item.id, item);
+        if (!item || !item.id) continue;
+        const normDate = normalizeDateISO(item.date);
+        if (!normDate || deletedSet.has(String(item.id))) continue;
+        const normalized = { ...item, date: normDate };
+        const prev = map.get(String(item.id));
+        if (!prev || (normalized.updatedAt || "") >= (prev.updatedAt || "")) {
+          map.set(String(item.id), normalized);
         }
       }
       return [...map.values()];
@@ -414,7 +437,9 @@
       const cfg = loadSyncConfig();
       if (!cfg.url || !cfg.token) return;
       const pendingSet = new Set(loadPendingDeletes());
-      const safeEntries = entries.filter((e) => e && !pendingSet.has(String(e.id)));
+      const safeEntries = entries
+        .filter((e) => e && !pendingSet.has(String(e.id)))
+        .map((e) => ({ ...e, date: normalizeDateISO(e.date) }));
       if (!safeEntries.length) return;
 
       const res = await fetch(cfg.url, {
@@ -486,9 +511,6 @@
         if (delResult.remaining > 0) {
           updateSyncStatus(`${delResult.remaining} del queued`);
           showToast(`Synced; ${delResult.remaining} delete(s) still queued`);
-        } else if (delResult.flushed > 0) {
-          updateSyncStatus("Synced");
-          showToast(`Synced & flushed ${delResult.flushed} queued delete(s)`);
         } else {
           updateSyncStatus("Synced");
           showToast("Synced with Google Sheet");
@@ -509,9 +531,15 @@
       cancelEditBtn.style.display = "none";
     }
 
-    function formatDisplayDate(iso) {
-      const [y, m, d] = iso.split("-").map(Number);
+    function formatDisplayDate(rawDate) {
+      const iso = normalizeDateISO(rawDate);
+      const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!match) return rawDate || "No Date";
+      const y = Number(match[1]);
+      const m = Number(match[2]);
+      const d = Number(match[3]);
       const dt = new Date(Date.UTC(y, m - 1, d));
+      if (Number.isNaN(dt.getTime())) return iso;
       return dt.toLocaleDateString(undefined, {
         weekday: "short", year: "numeric", month: "short", day: "numeric", timeZone: "UTC"
       });
@@ -527,27 +555,29 @@
 
     function renderEntries() {
       const q = searchInput.value.trim().toLowerCase();
-      const exactDate = filterDate.value;
+      const exactDate = normalizeDateISO(filterDate.value);
       const entries = loadEntries()
-        .sort((a, b) => b.date.localeCompare(a.date) || (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+        .sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.updatedAt || "").localeCompare(a.updatedAt || ""));
 
       const filtered = entries.filter((e) => {
-        if (exactDate && e.date !== exactDate) return false;
+        if (exactDate && normalizeDateISO(e.date) !== exactDate) return false;
         if (!q) return true;
         return [e.date, e.readings, e.reflections, e.remarks]
           .some((v) => (v || "").toLowerCase().includes(q));
       });
 
-      statsText.textContent = filtered.length === entries.length
-        ? `${entries.length} total entr${entries.length === 1 ? "y" : "ies"}`
-        : `Showing ${filtered.length} of ${entries.length} entries`;
+      const visible = filtered.slice(0, MAX_DISPLAY_ENTRIES);
 
-      if (filtered.length === 0) {
+      statsText.textContent = filtered.length === 0
+        ? "0 entries"
+        : `Showing latest ${visible.length} of ${filtered.length} matching (${entries.length} total)`;
+
+      if (visible.length === 0) {
         entriesList.innerHTML = `<div class="entry">No matching reflections yet.</div>`;
         return;
       }
 
-      entriesList.innerHTML = filtered.map((e) => `
+      entriesList.innerHTML = visible.map((e) => `
         <article class="entry" data-id="${escapeHTML(e.id)}">
           <div class="entry-top">
             <span class="entry-date">${escapeHTML(formatDisplayDate(e.date))}</span>
@@ -565,7 +595,7 @@
 
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
-      const date = dateInput.value;
+      const date = normalizeDateISO(dateInput.value);
       if (!date) return;
 
       const entries = loadEntries();
@@ -580,7 +610,7 @@
 
       let savedEntry;
       if (editingId) {
-        const idx = entries.findIndex((e) => e.id === editingId);
+        const idx = entries.findIndex((e) => String(e.id) === String(editingId));
         if (idx !== -1) {
           savedEntry = { ...entries[idx], ...payload };
           entries[idx] = savedEntry;
@@ -594,9 +624,7 @@
         entries.push(savedEntry);
       }
 
-      if (savedEntry) {
-        removePendingDelete(savedEntry.id);
-      }
+      if (savedEntry) removePendingDelete(savedEntry.id);
 
       saveEntries(entries);
       resetForm();
@@ -605,12 +633,14 @@
 
       if (savedEntry) {
         try {
-          updateSyncStatus("Syncing...");
+          updateSyncStatus("Uploading...");
           await flushPendingDeletes();
           await pushEntriesToSheet([savedEntry]);
           updateSyncStatus();
+          showToast("Saved & uploaded to Sheet");
         } catch {
           updateSyncStatus("Offline / queued");
+          showToast("Saved locally; upload pending");
         }
       }
     });
@@ -627,7 +657,7 @@
         if (!entry) return;
         editingId = entry.id;
         formTitle.textContent = "Edit Entry";
-        dateInput.value = entry.date;
+        dateInput.value = normalizeDateISO(entry.date);
         readingsInput.value = entry.readings || "";
         reflectionsInput.value = entry.reflections || "";
         remarksInput.value = entry.remarks || "";
@@ -679,43 +709,12 @@
 
     syncBtn.addEventListener("click", syncBidirectional);
     cancelEditBtn.addEventListener("click", resetForm);
-    clearFormBtn.addEventListener("click", resetForm);
     searchInput.addEventListener("input", renderEntries);
     filterDate.addEventListener("change", renderEntries);
     resetFilterBtn.addEventListener("click", () => {
       searchInput.value = "";
       filterDate.value = "";
       renderEntries();
-    });
-
-    exportBtn.addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify(loadEntries(), null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `daily-reflections-${todayISO()}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-    });
-
-    importTrigger.addEventListener("click", () => importFile.click());
-    importFile.addEventListener("change", async (ev) => {
-      const file = ev.target.files?.[0];
-      if (!file) return;
-      try {
-        const data = JSON.parse(await file.text());
-        if (!Array.isArray(data)) throw new Error("Invalid format");
-        const pending = loadPendingDeletes();
-        const merged = mergeEntries(loadEntries(), data, pending);
-        saveEntries(merged);
-        renderEntries();
-        showToast("Imported JSON");
-        await pushEntriesToSheet(merged);
-      } catch {
-        alert("Could not import that JSON file.");
-      } finally {
-        importFile.value = "";
-      }
     });
 
     window.addEventListener("online", () => {
